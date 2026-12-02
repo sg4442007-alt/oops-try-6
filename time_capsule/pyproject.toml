@@ -1,0 +1,13 @@
+[project]
+name = "time-capsule"
+version = "0.1.0"
+description = "Digital Time Capsule CLI and ChronoVault Web App"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.1.0",
+    "python-dotenv>=1.0.0",
+    "supabase>=2.0.0",
+]
+
+[tool.vercel]
+entrypoint = "app:app"

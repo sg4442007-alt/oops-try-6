@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoVault — Digital Time Capsule</title>
+  <meta
+    name="description"
+    content="Create, seal, and open digital time capsules with text messages, photos, and videos stored locally in your browser."
+  />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311182c'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='38'%3E%E2%8F%B3%3C/text%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">&#9203;</div>
+        <div>
+          <h1>ChronoVault</h1>
+          <p class="brand-subtitle">Digital Time Capsule</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button
+          type="button"
+          class="nav-tab is-active"
+          data-view-target="vault"
+          id="nav-vault-btn"
+        >
+          Vault <span class="badge" id="vault-count-badge">0</span>
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          data-view-target="create"
+          id="nav-create-btn"
+        >
+          + Create Capsule
+        </button>
+        <button
+          type="button"
+          class="nav-tab cloud-btn"
+          id="cloud-auth-btn"
+          title="Connect to Supabase Cloud Storage"
+        >
+          <span class="cloud-dot" id="cloud-dot" aria-hidden="true"></span>
+          <span id="cloud-btn-label">Local Vault</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="notice-strip" role="note">
+    <div class="container notice-inner">
+      <span class="notice-dot" aria-hidden="true"></span>
+      <p>
+        <strong>Notice:</strong> The date lock is enforced by browser application
+        logic and is <strong>not encryption</strong>. Data is stored locally in your
+        browser (IndexedDB) and can be exported as a portable <code>.json</code> bundle.
+      </p>
+    </div>
+  </div>
+
+  <main class="container main-content">
+    <!-- ==================== VAULT VIEW ==================== -->
+    <section id="view-vault" class="view-section is-active" aria-labelledby="vault-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="vault-heading">Your Time Capsule Vault</h2>
+          <p class="muted">
+            Sealed capsules stay locked until their scheduled open date.
+          </p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" id="load-sample-btn">
+            Load Sample Capsule
+          </button>
+          <label class="btn btn-secondary file-btn" for="import-capsule-input">
+            Import .json
+            <input
+              type="file"
+              id="import-capsule-input"
+              accept=".json,application/json"
+              hidden
+            />
+          </label>
+          <button type="button" class="btn btn-primary" id="goto-create-btn">
+            + New Capsule
+          </button>
+        </div>
+      </div>
+
+      <div class="vault-toolbar">
+        <div class="search-box">
+          <input
+            type="search"
+            id="vault-search"
+            placeholder="Search by capsule name, owner, or recipient..."
+            aria-label="Search capsules"
+          />
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filter capsules">
+          <button type="button" class="pill is-active" data-filter="all">All</button>
+          <button type="button" class="pill" data-filter="locked">Locked</button>
+          <button type="button" class="pill" data-filter="ready">Ready to Open</button>
+        </div>
+      </div>
+
+      <div id="vault-grid" class="vault-grid" aria-live="polite"></div>
+
+      <div id="vault-empty" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">&#128274;</div>
+        <h3>No time capsules here yet</h3>
+        <p class="muted">
+          Create your first capsule for the future, import a sealed
+          <code>.json</code> bundle, or load a sample capsule to explore how opening works.
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" id="empty-create-btn">
+            Create a Capsule
+          </button>
+          <button type="button" class="btn btn-secondary" id="empty-sample-btn">
+            Try Sample Capsule
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CREATE VIEW ==================== -->
+    <section id="view-create" class="view-section" aria-labelledby="create-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="create-heading">Create &amp; Seal a Time Capsule</h2>
+          <p class="muted">
+            Add text messages, photos, and videos, then seal it until a future date.
+          </p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="back-to-vault-btn">
+          &larr; Back to Vault
+        </button>
+      </div>
+
+      <div class="create-layout">
+        <!-- Capsule Details -->
+        <form id="capsule-meta-form" class="card" novalidate>
+          <h3 class="card-title">1. Capsule Details</h3>
+
+          <div class="field">
+            <label for="cap-name">Capsule Name <span class="req">*</span></label>
+            <input
+              type="text"
+              id="cap-name"
+              maxlength="100"
+              placeholder="e.g., Class of 2026 Memories"
+              required
+            />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cap-owner">Owner <span class="req">*</span></label>
+              <input
+                type="text"
+                id="cap-owner"
+                maxlength="80"
+                placeholder="Your name"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="cap-recipient">Recipient (optional)</label>
+              <input
+                type="text"
+                id="cap-recipient"
+                maxlength="80"
+                placeholder="Defaults to owner"
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cap-open-date">Open Date <span class="req">*</span></label>
+            <input type="date" id="cap-open-date" required />
+            <small class="field-hint">Must be strictly after today's date.</small>
+          </div>
+
+          <div class="field">
+            <label for="cap-letter">Letter to the Future (optional)</label>
+            <textarea
+              id="cap-letter"
+              rows="5"
+              placeholder="Write a personal note that will only be revealed on the open date..."
+            ></textarea>
+          </div>
+        </form>
+
+        <!-- Items Builder & Seal -->
+        <div class="card items-card">
+          <div class="items-card-header">
+            <h3 class="card-title">2. Add Memories</h3>
+            <span class="badge" id="draft-item-count">0 items</span>
+          </div>
+
+          <div class="item-type-tabs" role="tablist" aria-label="Item types">
+            <button
+              type="button"
+              class="type-tab is-active"
+              data-item-tab="text"
+              role="tab"
+              aria-selected="true"
+            >
+              Text Message
+            </button>
+            <button
+              type="button"
+              class="type-tab"
+              data-item-tab="photo"
+              role="tab"
+              aria-selected="false"
+            >
+              Photo
+            </button>
+            <button
+              type="button"
+              class="type-tab"
+              data-item-tab="video"
+              role="tab"
+              aria-selected="false"
+            >
+              Video
+            </button>
+          </div>
+
+          <!-- Text Form -->
+          <div id="panel-add-text" class="item-panel is-active">
+            <div class="field">
+              <label for="text-title">Title (optional)</label>
+              <input
+                type="text"
+                id="text-title"
+                maxlength="80"
+                placeholder="e.g., Favorite song right now"
+              />
+            </div>
+            <div class="field">
+              <label for="text-body">Message <span class="req">*</span></label>
+              <textarea
+                id="text-body"
+                rows="3"
+                placeholder="Write a thought, prediction, or memory..."
+              ></textarea>
+            </div>
+            <button type="button" class="btn btn-secondary" id="add-text-btn">
+              + Add Text Message
+            </button>
+          </div>
+
+          <!-- Photo Form -->
+          <div id="panel-add-photo" class="item-panel">
+            <div class="dropzone" id="photo-dropzone" tabindex="0">
+              <input
+                type="file"
+                id="photo-file-input"
+                accept=".jpg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
+                hidden
+              />
+              <p class="dropzone-title">Drop a photo here or click to browse</p>
+              <p class="dropzone-sub">Supported: .jpg, .png, .gif, .webp</p>
+              <p class="dropzone-selected hidden" id="photo-selected-name"></p>
+            </div>
+            <div class="field">
+              <label for="photo-caption">Caption (optional)</label>
+              <input
+                type="text"
+                id="photo-caption"
+                maxlength="120"
+                placeholder="Describe this photo"
+              />
+            </div>
+            <button type="button" class="btn btn-secondary" id="add-photo-btn">
+              + Add Photo
+            </button>
+          </div>
+
+          <!-- Video Form -->
+          <div id="panel-add-video" class="item-panel">
+            <div class="dropzone" id="video-dropzone" tabindex="0">
+              <input
+                type="file"
+                id="video-file-input"
+                accept=".mp4,.mov,.avi,.mkv,.webm,video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm"
+                hidden
+              />
+              <p class="dropzone-title">Drop a video here or click to browse</p>
+              <p class="dropzone-sub">Supported: .mp4, .mov, .avi, .mkv, .webm</p>
+              <p class="dropzone-selected hidden" id="video-selected-name"></p>
+            </div>
+            <div class="field">
+              <label for="video-caption">Caption (optional)</label>
+              <input
+                type="text"
+                id="video-caption"
+                maxlength="120"
+                placeholder="Describe this video"
+              />
+            </div>
+            <button type="button" class="btn btn-secondary" id="add-video-btn">
+              + Add Video
+            </button>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="draft-list-wrap">
+            <h4>Queued Items (before sealing)</h4>
+            <ul id="draft-items-list" class="draft-list"></ul>
+            <p id="draft-items-empty" class="muted small">
+              No items added yet. You can still seal a capsule with just a letter, or add memories above.
+            </p>
+          </div>
+
+          <div class="seal-footer">
+            <button type="button" class="btn btn-primary btn-lg" id="seal-capsule-btn">
+              &#128274; Seal Time Capsule
+            </button>
+            <p class="muted small">
+              Once sealed, no additional items can be added and contents stay locked until the open date.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== LOCKED MODAL ==================== -->
+  <div id="locked-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="locked-modal-title">
+    <div class="modal-backdrop" data-close-modal="locked-modal"></div>
+    <div class="modal-dialog modal-sm">
+      <button type="button" class="modal-close" data-close-modal="locked-modal" aria-label="Close">&times;</button>
+      <div class="locked-hero">
+        <div class="lock-emblem" aria-hidden="true">&#128274;</div>
+        <h3 id="locked-modal-title">Capsule is Sealed &amp; Locked</h3>
+        <p id="locked-modal-name" class="locked-name"></p>
+        <div class="countdown-box" id="locked-countdown-box"></div>
+        <p id="locked-modal-message" class="muted"></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="locked-export-btn">Export .json</button>
+        <button type="button" class="btn btn-primary" data-close-modal="locked-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OPENED CAPSULE MODAL ==================== -->
+  <div id="opened-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="opened-modal-title">
+    <div class="modal-backdrop" data-close-modal="opened-modal"></div>
+    <div class="modal-dialog modal-lg">
+      <button type="button" class="modal-close" data-close-modal="opened-modal" aria-label="Close">&times;</button>
+      <div class="opened-header">
+        <span class="status-pill status-ready">Unlocked</span>
+        <h3 id="opened-modal-title"></h3>
+        <p id="opened-modal-meta" class="muted"></p>
+      </div>
+
+      <div class="letter-box">
+        <h4>Letter to the Future</h4>
+        <p id="opened-letter-text"></p>
+      </div>
+
+      <div class="opened-items-section">
+        <h4 id="opened-items-heading">Items</h4>
+        <div id="opened-items-grid" class="opened-items-grid"></div>
+      </div>
+
+      <details class="events-details">
+        <summary>Capsule Lifecycle Audit Log</summary>
+        <ul id="opened-events-list" class="events-list"></ul>
+      </details>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="opened-export-btn">Export .json</button>
+        <button type="button" class="btn btn-primary" data-close-modal="opened-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MEDIA VIEWER MODAL ==================== -->
+  <div id="media-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="media-modal-title">
+    <div class="modal-backdrop" data-close-modal="media-modal"></div>
+    <div class="modal-dialog modal-lg">
+      <button type="button" class="modal-close" data-close-modal="media-modal" aria-label="Close">&times;</button>
+      <h3 id="media-modal-title"></h3>
+      <p id="media-modal-caption" class="muted"></p>
+      <div id="media-modal-stage" class="media-stage"></div>
+      <div class="modal-actions">
+        <a id="media-download-link" class="btn btn-secondary" download>Download File</a>
+        <button type="button" class="btn btn-primary" data-close-modal="media-modal">Close Viewer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CLOUD AUTH MODAL ==================== -->
+  <div id="cloud-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
+    <div class="modal-backdrop" data-close-modal="cloud-modal"></div>
+    <div class="modal-dialog modal-sm">
+      <button type="button" class="modal-close" data-close-modal="cloud-modal" aria-label="Close">&times;</button>
+      <h3 id="cloud-modal-title">Supabase Cloud Vault</h3>
+      <p id="cloud-modal-subtitle" class="muted small">
+        Sign in with your Supabase account to store capsules in PostgreSQL and Storage, or stay in Local Browser Mode (IndexedDB).
+      </p>
+
+      <div id="cloud-signed-out-panel">
+        <div class="field" style="margin-top: 14px;">
+          <label for="cloud-email">Email</label>
+          <input type="text" id="cloud-email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="cloud-password">Password</label>
+          <input type="password" id="cloud-password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+        </div>
+        <div class="modal-actions" style="justify-content: flex-start;">
+          <button type="button" class="btn btn-primary" id="cloud-signin-btn">Sign In</button>
+          <button type="button" class="btn btn-secondary" id="cloud-signup-btn">Sign Up</button>
+        </div>
+      </div>
+
+      <div id="cloud-signed-in-panel" class="hidden" style="margin-top: 14px;">
+        <div class="countdown-box" id="cloud-user-banner"></div>
+        <p class="muted small">
+          Your Vault is currently synced with Supabase PostgreSQL &amp; Storage.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="cloud-signout-btn">Sign Out (Switch to Local)</button>
+          <button type="button" class="btn btn-primary" data-close-modal="cloud-modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ChronoVault &bull; Runs 100% client-side (ready for GitHub Pages)</span>
+      <span>Date locks are application-level and not encrypted</span>
+    </div>
+  </footer>
+</body>
+</html>
